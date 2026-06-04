@@ -1,0 +1,56 @@
+version: "3.8"
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: coderev_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: coderev
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - coderev_network
+
+  backend:
+    build: ./backend
+    container_name: coderev_backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/coderev
+      - SECRET_KEY=supersecretkeychangeinproduction1234567890!
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - MOCK_OPENAI=True
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - coderev_network
+
+  frontend:
+    build: ./frontend
+    container_name: coderev_frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    depends_on:
+      - backend
+    networks:
+      - coderev_network
+
+volumes:
+  postgres_data:
+
+networks:
+  coderev_network:
+    driver: bridge
